@@ -20,6 +20,7 @@ import * as places from "./js/places.js";
 import * as todos from "./js/todos.js";
 import * as expenses from "./js/expenses.js";
 import * as notify from "./js/notify.js";
+import * as budget from "./js/budget.js";
 
 const VIEWS = {
   start: { onShow: start.startAnimation, onHide: start.stopAnimation, public: true },
@@ -27,6 +28,7 @@ const VIEWS = {
   karte: { onShow: places.show },
   todo: { onShow: todos.render },
   ausgaben: { onShow: expenses.render },
+  budget: { onShow: budget.render },
 };
 
 // Welche gespeicherte Liste gehört zu welcher Seite?
@@ -36,6 +38,8 @@ const MODULE_FOR_KEY = {
   nights: { mod: route, view: "route" },
   todos: { mod: todos, view: "todo" },
   expenses: { mod: expenses, view: "ausgaben" },
+  budget: { mod: budget, view: "budget" },
+  budgets: { mod: budget, view: "budget" },
   places: { mod: places, view: "karte" },
 };
 
@@ -122,7 +126,7 @@ async function boot() {
 
   await store.init();
 
-  for (const mod of [route, places, todos, expenses]) {
+  for (const mod of [route, places, todos, expenses, budget]) {
     mod.load();
     mod.init();
   }

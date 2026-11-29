@@ -19,6 +19,7 @@ export const SECTIONS = [
   { view: "todo", keys: ["todos"], text: "an den To-dos" },
   { view: "ausgaben", keys: ["expenses"], text: "an den Ausgaben" },
   { view: "karte", keys: ["places"], text: "an der Karte" },
+  { view: "budget", keys: ["budget", "budgets"], text: "am Budget" },
 ];
 
 let seen = null;

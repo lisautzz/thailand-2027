@@ -30,6 +30,7 @@
       <a href="#karte" data-nav="karte">Karte</a>
       <a href="#todo" data-nav="todo">To-dos</a>
       <a href="#ausgaben" data-nav="ausgaben">Ausgaben</a>
+      <a href="#budget" data-nav="budget">Budget</a>
     </div>
     <div class="topnav__meta">
       <span class="sync" id="sync-status"></span>
@@ -90,6 +91,7 @@
           <a class="btn btn--ghost" href="#karte">Karte</a>
           <a class="btn btn--ghost" href="#todo">To-dos</a>
           <a class="btn btn--ghost" href="#ausgaben">Ausgaben</a>
+          <a class="btn btn--ghost" href="#budget">Budget</a>
         </div>
       </div>
     </div>
@@ -173,6 +175,27 @@
   <!-- =====================================================
        AUSGABEN
        ===================================================== -->
+  <!-- =====================================================
+       BUDGET (Kostenplanung nach Kategorien)
+       ===================================================== -->
+  <section class="view page page--wide" id="view-budget" hidden>
+    <header class="page__header">
+      <h2 class="page__title">Budget</h2>
+      <p class="page__lead">Geplante Kosten der Reise. Alle Beträge gelten für beide zusammen, „Pro Person“ ist jeweils die Hälfte. Auf eine Beschreibung tippen, um den Eintrag zu bearbeiten.</p>
+    </header>
+    <div class="budget-plans">
+      <div class="segmented segmented--scroll" id="budget-plans" role="tablist" aria-label="Budgets"></div>
+      <button class="btn btn--small btn--ghost-dark" data-edit-plan>Budget umbenennen / löschen</button>
+    </div>
+    <div class="budget-tables" id="budget-tables"></div>
+    <div class="budget-total" id="budget-total"></div>
+
+    <section class="bt budget-compare" id="budget-compare" hidden>
+      <div class="bt__head"><h3 class="bt__title">Vergleich pro Person</h3></div>
+      <div class="budget-compare__scroll"><table class="bt__table cmp" id="budget-compare-table"></table></div>
+    </section>
+  </section>
+
   <section class="view page" id="view-ausgaben" hidden>
     <header class="page__header page__header--row">
       <div>
