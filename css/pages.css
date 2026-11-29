@@ -297,3 +297,22 @@
 .cmp__tag, .cmp__diff { display: block; margin-top: 0.15rem; font: 500 0.7rem var(--font-body); }
 .cmp__tag { color: var(--c-ok); }
 .cmp__diff { color: var(--c-muted); }
+
+/* ----- Budget: Unterkünfte mit Preis pro Nacht ----- */
+.bt__table--stay th:nth-child(2), .bt__table--stay td:nth-child(2) { width: 8rem; }
+.bt__table--stay th:nth-child(3), .bt__table--stay td:nth-child(3) { width: 9.5rem; }
+.bt__table--stay th:nth-child(4), .bt__table--stay td:nth-child(4) { width: 8rem; }
+.bt__pn { color: var(--c-muted); }
+.bt__sub { display: block; font-size: 0.78rem; color: var(--c-muted); }
+.bt__sub-pn { display: none; }
+.bt__sub-inline { font-weight: 400; font-size: 0.8rem; color: var(--c-muted); }
+.bt__table tfoot tr.bt__avg td { font-weight: 500; background: #fdfbf8; border-top: 1px solid #f1ede6; }
+/* Wenig Platz: Spalte "Pro Nacht" ausblenden, Wert steht unter der Beschreibung */
+@media (max-width: 1200px) and (min-width: 1000px), (max-width: 560px) {
+  .bt__table--stay .bt__pn { display: none; }
+  .bt__sub-pn { display: inline; }
+}
+@media (max-width: 420px) {
+  .bt__table--stay th:nth-child(3), .bt__table--stay td:nth-child(3) { width: 6.6rem; }
+  .bt__table--stay th:nth-child(4), .bt__table--stay td:nth-child(4) { width: 6.6rem; }
+}

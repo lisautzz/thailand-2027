@@ -5,7 +5,7 @@
 //
 // budgets: {
 //   plans: [{ id, name }],
-//   items: [{ id, planId, category, title, amount }]
+//   items: [{ id, planId, category, title, amount, nights? }]  (nights nur bei Unterkünften)
 // }
 // (Die erste Version speicherte nur eine Liste unter "budget" –
 //  die wird beim ersten Laden als Budget "Standard" übernommen.)
@@ -15,6 +15,7 @@ import { $, esc, euro } from "./utils.js";
 import { openForm } from "./ui.js";
 
 export const BUDGET_CATEGORIES = ["Flüge", "Unterkünfte", "Transport", "Aktivitäten", "Essen", "Sonstiges"];
+const STAY = "Unterkünfte";
 
 let data = { plans: [], items: [] };
 let activeId = null; // welches Budget gerade angezeigt wird (nur auf diesem Gerät)
@@ -64,24 +65,42 @@ export function render() {
   $("budget-tables").innerHTML = BUDGET_CATEGORIES.map((cat) => {
     const list = items.filter((e) => known(e.category) === cat);
     const total = sum(list);
+    // Unterkünfte bekommen zusätzlich Nächte und Preis pro Nacht
+    const stay = cat === STAY;
+    const perNight = (e) => (e.nights > 0 ? euro((e.amount || 0) / e.nights) : "–");
+    const nightsTxt = (n) => `${n} ${n === 1 ? "Nacht" : "Nächte"}`;
+
     const rows = list.length
       ? list.map((e) => `
         <tr>
-          <td><button class="bt__edit" data-edit="${e.id}">${esc(e.title)}</button></td>
+          <td><button class="bt__edit" data-edit="${e.id}">${esc(e.title)}</button>
+            ${stay && e.nights > 0 ? `<span class="bt__sub">${nightsTxt(e.nights)}<span class="bt__sub-pn"> · ${perNight(e)} / Nacht</span></span>` : ""}</td>
+          ${stay ? `<td class="bt__num bt__pn">${perNight(e)}</td>` : ""}
           <td class="bt__num">${euro(e.amount)}</td>
           <td class="bt__num bt__pp">${euro((e.amount || 0) / 2)}</td>
         </tr>`).join("")
-      : `<tr><td colspan="3" class="bt__empty">Noch keine Einträge</td></tr>`;
+      : `<tr><td colspan="${stay ? 4 : 3}" class="bt__empty">Noch keine Einträge</td></tr>`;
+
+    // Durchschnitt pro Nacht: nur Einträge mit Nächte-Angabe zählen
+    let avgRow = "";
+    if (stay) {
+      const withNights = list.filter((e) => e.nights > 0);
+      const n = withNights.reduce((s, e) => s + e.nights, 0);
+      const avg = n ? sum(withNights) / n : 0;
+      avgRow = `<tr class="bt__avg"><td>Ø pro Nacht${n ? ` <span class="bt__sub-inline">(${nightsTxt(n)})</span>` : ""}</td>
+        <td class="bt__num bt__pn"></td>
+        <td class="bt__num">${n ? euro(avg) : "–"}</td><td class="bt__num bt__pp">${n ? euro(avg / 2) : "–"}</td></tr>`;
+    }
 
     return `<section class="bt">
       <div class="bt__head">
         <h3 class="bt__title">${esc(cat)}</h3>
         <button class="btn btn--small btn--ghost-dark" data-add="${esc(cat)}">+ Eintrag</button>
       </div>
-      <table class="bt__table">
-        <thead><tr><th>Beschreibung</th><th class="bt__num">Betrag gesamt</th><th class="bt__num">Pro Person</th></tr></thead>
+      <table class="bt__table${stay ? " bt__table--stay" : ""}">
+        <thead><tr><th>Beschreibung</th>${stay ? '<th class="bt__num bt__pn">Pro Nacht</th>' : ""}<th class="bt__num">Betrag gesamt</th><th class="bt__num">Pro Person</th></tr></thead>
         <tbody>${rows}</tbody>
-        <tfoot><tr><td>Summe ${esc(cat)}</td><td class="bt__num">${euro(total)}</td><td class="bt__num bt__pp">${euro(total / 2)}</td></tr></tfoot>
+        <tfoot><tr><td>Summe ${esc(cat)}</td>${stay ? '<td class="bt__pn"></td>' : ""}<td class="bt__num">${euro(total)}</td><td class="bt__num bt__pp">${euro(total / 2)}</td></tr>${avgRow}</tfoot>
       </table>
     </section>`;
   }).join("");
@@ -124,10 +143,12 @@ function editItem(item, isNew = false) {
         { name: "amount", label: "Betrag gesamt in € (für beide)", type: "number", required: true, min: 0, step: "0.01" },
         { name: "category", label: "Kategorie", type: "select", options: BUDGET_CATEGORIES },
       ] },
+      { name: "nights", label: "Anzahl Nächte (der Betrag gilt für alle Nächte zusammen)", type: "number", min: 1, step: 1 },
       { name: "planId", label: "Budget", type: "select", options: data.plans.map((p) => ({ value: p.id, label: p.name })) },
     ],
     values: item,
     onSave: (v) => {
+      v.nights = v.category === STAY && v.nights > 0 ? Math.round(v.nights) : null;
       if (isNew) data.items.push({ id: newId(), ...v });
       else Object.assign(data.items.find((e) => e.id === item.id) || {}, v);
       save();
@@ -137,6 +158,12 @@ function editItem(item, isNew = false) {
       save();
     },
   });
+  // Feld "Nächte" nur bei Unterkünften zeigen
+  const form = document.querySelector("dialog.dialog form");
+  const field = form?.elements.nights?.closest(".field");
+  const toggle = () => { if (field) field.hidden = form.elements.category.value !== STAY; };
+  form?.elements.category.addEventListener("change", toggle);
+  toggle();
 }
 
 // ----- Budgets -----
