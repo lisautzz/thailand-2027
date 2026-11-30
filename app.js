@@ -21,10 +21,11 @@ import * as todos from "./js/todos.js";
 import * as expenses from "./js/expenses.js";
 import * as notify from "./js/notify.js";
 import * as budget from "./js/budget.js";
+import * as routemap from "./js/routemap.js";
 
 const VIEWS = {
   start: { onShow: start.startAnimation, onHide: start.stopAnimation, public: true },
-  route: { onShow: route.render },
+  route: { onShow: showRoute },
   karte: { onShow: places.show },
   todo: { onShow: todos.render },
   ausgaben: { onShow: expenses.render },
@@ -40,10 +41,31 @@ const MODULE_FOR_KEY = {
   expenses: { mod: expenses, view: "ausgaben" },
   budget: { mod: budget, view: "budget" },
   budgets: { mod: budget, view: "budget" },
+  routemap: { mod: routemap, view: "route" },
   places: { mod: places, view: "karte" },
 };
 
 let current = null;
+
+// ---------- Seite "Route": Reiter Kalender / Reiseroute ----------
+let routeTab = (() => {
+  try { return localStorage.getItem("thai27:route-tab") || "kalender"; } catch { return "kalender"; }
+})();
+
+function showRoute() {
+  document.querySelectorAll("[data-route-tab]").forEach((b) => b.classList.toggle("is-active", b.dataset.routeTab === routeTab));
+  document.querySelectorAll("#view-route [data-for-tab]").forEach((el) => (el.hidden = el.dataset.forTab !== routeTab));
+  if (routeTab === "karte") routemap.show();
+  else route.render();
+}
+
+document.addEventListener("click", (e) => {
+  const tab = e.target.closest("[data-route-tab]")?.dataset.routeTab;
+  if (!tab) return;
+  routeTab = tab;
+  try { localStorage.setItem("thai27:route-tab", tab); } catch { /* egal */ }
+  showRoute();
+});
 
 function showView() {
   const wanted = location.hash.slice(1);
@@ -126,7 +148,7 @@ async function boot() {
 
   await store.init();
 
-  for (const mod of [route, places, todos, expenses, budget]) {
+  for (const mod of [route, places, todos, expenses, budget, routemap]) {
     mod.load();
     mod.init();
   }

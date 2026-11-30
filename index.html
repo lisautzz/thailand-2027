@@ -104,9 +104,14 @@
     <header class="page__header page__header--row">
       <div>
         <h2 class="page__title">Reiseroute</h2>
-        <p class="page__lead" id="route-summary"></p>
+        <div class="segmented route-tabs" role="tablist" aria-label="Ansicht">
+          <button class="seg is-active" data-route-tab="kalender" role="tab">Kalender</button>
+          <button class="seg" data-route-tab="karte" role="tab">Reiseroute</button>
+        </div>
+        <p class="page__lead" id="route-summary" data-for-tab="kalender"></p>
+        <p class="page__lead" id="rm-summary" data-for-tab="karte" hidden></p>
       </div>
-      <div class="toolbar">
+      <div class="toolbar" data-for-tab="kalender">
         <button class="btn btn--small btn--ghost-dark" id="tl-add-top">+ Etappe</button>
         <button class="btn btn--small btn--ghost-dark" id="tl-add-sub">+ Abschnitt</button>
         <span class="toolbar__sep"></span>
@@ -116,10 +121,34 @@
       </div>
     </header>
 
+    <div data-for-tab="kalender">
     <div class="tl-scroll" id="tl-scroll">
       <div class="tl-grid" id="tl-grid"><!-- wird von js/route.js gefüllt --></div>
     </div>
     <p class="hint">Tipp: In eine leere Stelle bei „Etappen“ oder „Abschnitte“ tippen, um einen Block anzulegen. Auf „+ Unterkunft“ tippen, um eine Unterkunft für eine oder mehrere Nächte einzutragen.</p>
+    </div>
+
+    <!-- Reiter "Reiseroute": Karte mit Unterkünften und Transportwegen (js/routemap.js) -->
+    <div data-for-tab="karte" hidden>
+      <form class="place-search" id="rm-search" autocomplete="off">
+        <input type="search" id="rm-query" placeholder="Unterkunft oder Ort suchen, z. B. Ao Nang, Koh Lanta, Marina Bay" aria-label="Ort suchen">
+        <button class="btn btn--primary" type="submit">Suchen</button>
+        <ul class="results" id="rm-results" hidden></ul>
+      </form>
+      <div class="places-layout rm-layout">
+        <div class="places-map" id="rm-map"></div>
+        <div class="places-side">
+          <div class="legend">
+            <span><span class="rm-key rm-key--flug"></span>Flugzeug</span>
+            <span><span class="rm-key rm-key--auto"></span>Auto / Bus</span>
+            <span><span class="rm-key rm-key--boot"></span>Boot / Fähre</span>
+          </div>
+          <ol class="rm-list" id="rm-list"></ol>
+          <button class="btn btn--small btn--ghost-dark rm-recalc" id="rm-recalc">Alle Strecken neu berechnen</button>
+          <p class="hint">Orte über die Suche oder per Tipp auf die Karte hinzufügen. Zwischen zwei Orten das Transportmittel wählen. Auto- und Bootsstrecken folgen, wo möglich, echten Straßen und Fähren.</p>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- =====================================================

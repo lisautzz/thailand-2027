@@ -16,7 +16,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
 const PREFIX = "thai27:";
 const TABLE = "app_state";
 // Diese Listen werden synchronisiert
-export const KEYS = ["blocks", "activities", "nights", "todos", "expenses", "places", "budget", "budgets"];
+export const KEYS = ["blocks", "activities", "nights", "todos", "expenses", "places", "budget", "budgets", "routemap"];
 
 let supabase = null;
 let user = null;
