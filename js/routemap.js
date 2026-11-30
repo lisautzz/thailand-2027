@@ -3,7 +3,8 @@
 //
 // Unterkunfts-Orte in Reihenfolge + Transportweg zwischen je zwei Orten.
 //   routemap: {
-//     stops: [{ id, name, lat, lon, link, note }],          // in Reiseroute-Reihenfolge
+//     stops: [{ id, kind, name, lat, lon, link, note }],    // in Reiseroute-Reihenfolge
+//     kind: "stay" (Unterkunft, nummeriert) | "airport" | "bus" | "pier" | "other" (Stationen, ohne Nummer)
 //     legs:  { "<vonId>><nachId>": { mode, path, km, min, real } }
 //   }
 //   mode: "flug" | "auto" | "boot"
@@ -24,6 +25,30 @@ const MODES = {
   auto: { label: "Auto / Bus", icon: "▬", color: "#0f766e", dash: null },
   boot: { label: "Boot / Fähre", icon: "≈", color: "#2563eb", dash: "8 7" },
 };
+
+// Arten von Orten: Unterkünfte werden nummeriert, Stationen bekommen ein Symbol
+const KINDS = {
+  stay: { label: "Unterkunft" },
+  airport: { label: "Flughafen", icon: "✈" },
+  bus: { label: "Busbahnhof / Bahnhof", icon: "B" },
+  pier: { label: "Hafen / Pier", icon: "⚓" },
+  other: { label: "Sonstige Station", icon: "•" },
+};
+const isStay = (s) => !s.kind || s.kind === "stay";
+
+// Nummer jeder Unterkunft (Stationen zählen nicht mit)
+function stayNumbers() {
+  const nums = {};
+  let n = 0;
+  for (const s of data.stops) if (isStay(s)) nums[s.id] = ++n;
+  return nums;
+}
+
+function pinHtml(s, nums, extra = "") {
+  return isStay(s)
+    ? `<span class="stop-pin${extra}">${nums[s.id]}</span>`
+    : `<span class="stop-pin stop-pin--station${extra}" title="${KINDS[s.kind]?.label || ""}">${KINDS[s.kind]?.icon || "•"}</span>`;
+}
 
 let data = { stops: [], legs: {} };
 let map, layer;
@@ -139,11 +164,14 @@ export function render() {
       .addTo(layer);
   }
 
-  data.stops.forEach((s, i) => {
-    const icon = L.divIcon({ className: "stop-pin-wrap", html: `<span class="stop-pin">${i + 1}</span>`, iconSize: [28, 28], iconAnchor: [14, 14] });
+  const nums = stayNumbers();
+  data.stops.forEach((s) => {
+    const size = isStay(s) ? 28 : 22;
+    const icon = L.divIcon({ className: "stop-pin-wrap", html: pinHtml(s, nums), iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
     const link = safeLink(s.link);
-    L.marker([s.lat, s.lon], { icon, title: s.name })
-      .bindPopup(`<strong>${i + 1}. ${esc(s.name)}</strong>
+    L.marker([s.lat, s.lon], { icon, title: s.name, zIndexOffset: isStay(s) ? 100 : 0 })
+      .bindPopup(`<strong>${isStay(s) ? nums[s.id] + ". " : ""}${esc(s.name)}</strong>
+        ${!isStay(s) ? `<br><span class="rm-popup__note">${esc(KINDS[s.kind]?.label || "")}</span>` : ""}
         ${s.note ? `<br><span class="rm-popup__note">${esc(s.note)}</span>` : ""}
         ${link ? `<br><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Unterkunft ansehen ↗</a>` : ""}`)
       .addTo(layer);
@@ -165,12 +193,14 @@ function renderList() {
     return;
   }
   const all = legs();
+  const nums = stayNumbers();
   list.innerHTML = data.stops.map((s, i) => {
     const link = safeLink(s.link);
-    const stop = `<li class="rm-stop">
-      <span class="stop-pin stop-pin--static">${i + 1}</span>
+    const stop = `<li class="rm-stop${isStay(s) ? "" : " rm-stop--station"}">
+      ${pinHtml(s, nums, " stop-pin--static")}
       <button class="rm-stop__main" data-focus="${s.id}">
         <span class="rm-stop__name">${esc(s.name)}</span>
+        ${!isStay(s) ? `<span class="rm-stop__kind">${esc(KINDS[s.kind]?.label || "")}</span>` : ""}
         ${s.note ? `<span class="rm-stop__note">${esc(s.note)}</span>` : ""}
       </button>
       ${link ? `<a class="rm-stop__link" href="${esc(link)}" target="_blank" rel="noopener noreferrer" title="Unterkunft öffnen">↗</a>` : ""}
@@ -194,7 +224,8 @@ function renderList() {
 
   const road = all.filter((l) => l.leg.mode !== "flug").reduce((s, l) => s + (l.leg.km || 0), 0);
   const flights = all.filter((l) => l.leg.mode === "flug").length;
-  $("rm-summary").textContent = `${data.stops.length} Orte · ${flights} ${flights === 1 ? "Flug" : "Flüge"} · ${road} km auf Straße und Wasser`;
+  const stays = data.stops.filter(isStay).length;
+  $("rm-summary").textContent = `${stays} ${stays === 1 ? "Unterkunft" : "Unterkünfte"} · ${flights} ${flights === 1 ? "Flug" : "Flüge"} · ${road} km auf Straße und Wasser`;
 }
 
 // ---------- Bearbeiten ----------
@@ -205,22 +236,24 @@ function stayNames() {
 
 function editStop(stop, isNew = false) {
   openForm({
-    title: isNew ? "Unterkunft auf der Route" : stop.name,
+    title: isNew ? "Ort auf der Route" : stop.name,
     fields: [
-      { name: "name", label: "Name (Unterkunft oder Ort)", type: "text", required: true, placeholder: "z. B. Railay Bay Resort, Krabi" },
-      { name: "link", label: "Link zur Unterkunft (optional)", type: "text", placeholder: "https://www.booking.com/…" },
+      { name: "kind", label: "Art", type: "select", options: Object.entries(KINDS).map(([value, k]) => ({ value, label: k.label })),
+        hint: "Nur Unterkünfte werden nummeriert." },
+      { name: "name", label: "Name", type: "text", required: true, placeholder: "z. B. Railay Bay Resort oder Flughafen Krabi" },
+      { name: "link", label: "Link (optional)", type: "text", placeholder: "https://www.booking.com/…" },
       { name: "note", label: "Notiz", type: "textarea", rows: 2, placeholder: "z. B. 3 Nächte, Check-in ab 14 Uhr" },
       ...(isNew && data.stops.length ? [{ name: "pos", label: "Einfügen", type: "select",
-        options: [{ value: "end", label: "Am Ende der Route" }, ...data.stops.map((s, i) => ({ value: String(i), label: `Vor ${i + 1}. ${s.name}` }))] }] : []),
+        options: [{ value: "end", label: "Am Ende der Route" }, ...data.stops.map((s, i) => ({ value: String(i), label: `Vor ${s.name}` }))] }] : []),
     ],
-    values: { ...stop, pos: "end" },
+    values: { kind: "stay", ...stop, pos: "end" },
     onSave: (v) => {
       const link = v.link && !/^https?:\/\//i.test(v.link) ? "https://" + v.link : v.link;
       if (isNew) {
-        const s = { id: newId(), name: v.name, lat: stop.lat, lon: stop.lon, link, note: v.note };
+        const s = { id: newId(), kind: v.kind, name: v.name, lat: stop.lat, lon: stop.lon, link, note: v.note };
         if (v.pos && v.pos !== "end") data.stops.splice(+v.pos, 0, s);
         else data.stops.push(s);
-      } else Object.assign(data.stops.find((s) => s.id === stop.id), { name: v.name, link, note: v.note });
+      } else Object.assign(data.stops.find((s) => s.id === stop.id), { kind: v.kind, name: v.name, link, note: v.note });
       save();
     },
     onDelete: isNew ? null : () => {
@@ -267,7 +300,11 @@ async function search(query) {
       box.hidden = true;
       $("rm-query").value = "";
       map?.flyTo([+r.lat, +r.lon], 11);
-      editStop({ name: r.name || r.display_name.split(",")[0], lat: +r.lat, lon: +r.lon, link: "", note: "" }, true);
+      // Flughäfen, Busbahnhöfe und Häfen anhand der OpenStreetMap-Daten vorschlagen
+      const kind = r.type === "aerodrome" || /airport|flughafen/i.test(r.display_name) ? "airport"
+        : r.category === "amenity" && r.type === "bus_station" ? "bus"
+        : /pier|ferry|harbour|hafen/i.test(`${r.type} ${r.name}`) ? "pier" : "stay";
+      editStop({ kind, name: r.name || r.display_name.split(",")[0], lat: +r.lat, lon: +r.lon, link: "", note: "" }, true);
     };
   } catch {
     box.innerHTML = '<li class="results__msg">Suche gerade nicht möglich. Du kannst den Ort direkt auf der Karte antippen.</li>';

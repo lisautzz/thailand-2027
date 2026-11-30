@@ -377,3 +377,10 @@
 }
 .stop-pin--static { flex: none; width: 24px; height: 24px; font-size: 0.72rem; border-width: 0; box-shadow: none; }
 .rm-popup__note { color: var(--c-muted); }
+
+/* Stationen (Flughafen, Bus, Hafen): kleiner, hell, ohne Nummer */
+.stop-pin--station { width: 22px; height: 22px; font-size: 0.72rem; color: var(--c-night); background: #fff; border: 2px solid var(--c-night); }
+.stop-pin--station.stop-pin--static { width: 24px; height: 24px; border-width: 1.5px; }
+.rm-stop--station { padding-block: 0.4rem; background: #faf7f2; box-shadow: none; border: 1px dashed var(--c-line); }
+.rm-stop--station .rm-stop__name { font-weight: 500; font-size: 0.9rem; }
+.rm-stop__kind { font-size: 0.72rem; color: var(--c-muted); }
