@@ -12,9 +12,11 @@
 //         gespeichert, damit sie beim nächsten Öffnen sofort da ist.
 //
 // Straßenverlauf: OSRM (router.project-osrm.org, kostenloser Demo-Server
-// auf OpenStreetMap-Basis). Für Boote gibt es keinen freien Routendienst:
-// Wir fragen trotzdem OSRM (das kennt Autofähren); passt das Ergebnis
-// nicht, wird ein geschwungener Bogen über das Wasser gezeichnet.
+// auf OpenStreetMap-Basis).
+// Boote: Für Fähren gibt es keinen freien Routendienst. Deshalb liegt in
+// assets/sea-grid.json ein grobes Raster (ca. 4 km pro Feld), das sagt,
+// wo Land und wo Meer ist. Darauf wird ein Weg nur über Wasser gesucht
+// (A*-Suche) und danach geglättet – eine grobe Linie durchs Meer.
 // =========================================================
 import { store, newId } from "./store.js";
 import { $, esc } from "./utils.js";
@@ -57,6 +59,8 @@ let fitted = false;
 export function load() {
   data = store.load("routemap", null) || { stops: [], legs: {} };
   data.legs ||= {};
+  // Bootsstrecken aus der ersten Version (Straßenverlauf) einmal neu übers Meer berechnen
+  for (const l of Object.values(data.legs)) if (l.mode === "boot" && !l.sea) l.path = null;
 }
 
 function save() {
@@ -99,6 +103,107 @@ function arc(a, b, bend = 0.18, steps = 48) {
   return pts;
 }
 
+// ---------- Weg übers Meer ----------
+let gridPromise = null;
+function seaGrid() {
+  gridPromise ||= fetch("assets/sea-grid.json").then((r) => r.json()).then((g) => {
+    const bin = atob(g.land);
+    g.bits = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+    return g;
+  });
+  return gridPromise;
+}
+
+function seaRoute(g, a, b) {
+  const { w, h, step, lon0, lat0, bits } = g;
+  const isLand = (c, r) => c < 0 || r < 0 || c >= w || r >= h || ((bits[(r * w + c) >> 3] >> ((r * w + c) & 7)) & 1);
+  const cell = (p) => [Math.floor((p.lon - lon0) / step), Math.floor((p.lat - lat0) / step)];
+  const toLatLon = (c, r) => [+(lat0 + (r + 0.5) * step).toFixed(4), +(lon0 + (c + 0.5) * step).toFixed(4)];
+  const [ac, ar] = cell(a), [bc, br] = cell(b);
+  if (ac < 0 || ar < 0 || ac >= w || ar >= h || bc < 0 || br < 0 || bc >= w || br >= h) return null;
+
+  // Häfen liegen oft auf einem "Land"-Feld: zum nächsten Wasserfeld springen
+  const nearestWater = (c, r) => {
+    for (let d = 0; d <= 12; d++)
+      for (let dr = -d; dr <= d; dr++)
+        for (let dc = -d; dc <= d; dc++)
+          if (Math.max(Math.abs(dr), Math.abs(dc)) === d && !isLand(c + dc, r + dr)) return [c + dc, r + dr];
+    return null;
+  };
+  const start = nearestWater(ac, ar), goal = nearestWater(bc, br);
+  if (!start || !goal) return null;
+
+  // Felder direkt an der Küste sind etwas "teurer" → die Linie hält Abstand zum Land
+  const coastal = (c, r) => isLand(c + 1, r) || isLand(c - 1, r) || isLand(c, r + 1) || isLand(c, r - 1);
+  const key = (c, r) => r * w + c;
+  const H = (c, r) => Math.hypot(c - goal[0], r - goal[1]);
+  const gScore = new Map([[key(...start), 0]]);
+  const came = new Map();
+  // einfache Prioritätswarteschlange (binärer Heap)
+  const heap = [[H(...start), start[0], start[1]]];
+  const push = (n) => { heap.push(n); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  let found = false, steps = 0;
+  while (heap.length && steps++ < 400000) {
+    const [, c, r] = pop();
+    if (c === goal[0] && r === goal[1]) { found = true; break; }
+    const gc = gScore.get(key(c, r));
+    for (const [dc, dr] of DIRS) {
+      const nc = c + dc, nr = r + dr;
+      if (isLand(nc, nr)) continue;
+      if (dc && dr && (isLand(c + dc, r) || isLand(c, r + dr))) continue; // nicht diagonal über Landecken
+      const ng = gc + (dc && dr ? Math.SQRT2 : 1) + (coastal(nc, nr) ? 0.8 : 0);
+      const k = key(nc, nr);
+      if (ng < (gScore.get(k) ?? Infinity)) {
+        gScore.set(k, ng);
+        came.set(k, [c, r]);
+        push([ng + H(nc, nr), nc, nr]);
+      }
+    }
+  }
+  if (!found) return null;
+
+  let cells = [goal];
+  for (let k = key(...goal); came.has(k); ) { const p = came.get(k); cells.push(p); k = key(...p); }
+  cells.reverse();
+
+  // Vereinfachen: Zwischenpunkte weglassen, solange die gerade Linie übers Wasser geht
+  const clear = (p, q) => {
+    const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) * 2);
+    for (let i = 1; i < n; i++) {
+      const c = Math.round(p[0] + ((q[0] - p[0]) * i) / n), r = Math.round(p[1] + ((q[1] - p[1]) * i) / n);
+      if (isLand(c, r) || coastal(c, r)) return false;
+    }
+    return true;
+  };
+  const simple = [cells[0]];
+  let i = 0;
+  while (i < cells.length - 1) {
+    let j = cells.length - 1;
+    while (j > i + 1 && !clear(cells[i], cells[j])) j--;
+    simple.push(cells[j]);
+    i = j;
+  }
+
+  // Glätten (Chaikin), damit die Linie geschwungen aussieht
+  let pts = [[a.lat, a.lon], ...simple.map(([c, r]) => toLatLon(c, r)), [b.lat, b.lon]];
+  for (let it = 0; it < 2; it++) {
+    const out = [pts[0]];
+    for (let k = 0; k < pts.length - 1; k++) {
+      const [p, q] = [pts[k], pts[k + 1]];
+      out.push([0.75 * p[0] + 0.25 * q[0], 0.75 * p[1] + 0.25 * q[1]], [0.25 * p[0] + 0.75 * q[0], 0.25 * p[1] + 0.75 * q[1]]);
+    }
+    out.push(pts.at(-1));
+    pts = out;
+  }
+  pts = pts.map(([la, lo]) => [+la.toFixed(4), +lo.toFixed(4)]);
+
+  let km = 0;
+  for (let k = 1; k < pts.length; k++) km += kmBetween({ lat: pts[k - 1][0], lon: pts[k - 1][1] }, { lat: pts[k][0], lon: pts[k][1] });
+  return { path: pts, km: Math.round(km) };
+}
+
 async function osrm(a, b) {
   const url = `https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=simplified&geometries=geojson`;
   const res = await fetch(url);
@@ -118,14 +223,18 @@ async function computeLeg(a, b, leg) {
   if (leg.mode === "flug") {
     return { path: arc(a, b, 0.18), km: Math.round(straight), min: null, real: false };
   }
+  if (leg.mode === "boot") {
+    try {
+      const r = seaRoute(await seaGrid(), a, b);
+      if (r) return { ...r, min: null, real: false, sea: true };
+    } catch { /* Raster nicht geladen → Bogen */ }
+    return { path: arc(a, b, 0.12, 32), km: Math.round(straight), min: null, real: false, sea: true };
+  }
   try {
-    const r = await osrm(a, b);
-    // Boot: nur übernehmen, wenn die Straße/Fähre kein großer Umweg ist
-    if (leg.mode === "boot" && r.km > straight * 2.2 + 15) throw new Error("Umweg");
-    return { ...r, real: true };
+    return { ...(await osrm(a, b)), real: true };
   } catch {
-    if (leg.mode === "auto") toast("Straßenverlauf nicht gefunden – es wird eine Luftlinie gezeigt.");
-    return { path: arc(a, b, leg.mode === "boot" ? 0.12 : 0, 32), km: Math.round(straight), min: null, real: false };
+    toast("Straßenverlauf nicht gefunden – es wird eine Luftlinie gezeigt.");
+    return { path: arc(a, b, 0, 32), km: Math.round(straight), min: null, real: false };
   }
 }
 
@@ -213,7 +322,7 @@ function renderList() {
     const l = all[i];
     if (!l) return stop;
     const info = !l.leg.path ? "wird berechnet …"
-      : [l.leg.km ? `${l.leg.km} km` : "", fmtDur(l.leg.min), l.leg.mode !== "flug" && !l.leg.real ? "Luftlinie" : ""].filter(Boolean).join(" · ");
+      : [l.leg.km ? `${l.leg.mode === "boot" ? "ca. " : ""}${l.leg.km} km` : "", fmtDur(l.leg.min), l.leg.mode === "auto" && !l.leg.real ? "Luftlinie" : ""].filter(Boolean).join(" · ");
     return stop + `<li class="rm-leg" style="--c:${(MODES[l.leg.mode] || MODES.auto).color}">
       <select data-leg="${l.key}" aria-label="Transportmittel">
         ${Object.entries(MODES).map(([k, m]) => `<option value="${k}"${k === l.leg.mode ? " selected" : ""}>${m.icon}  ${m.label}</option>`).join("")}
