@@ -114,7 +114,7 @@
 }
 .tl-block--sub span { color: var(--c-muted); opacity: 1; }
 
-.tl-rowline { z-index: 1; border-top: 1px solid #f1ede6; }
+.tl-rowline { z-index: 1; border-top: 1px solid #f1ede6; pointer-events: none; } /* nur Linie, nicht klickbar */
 
 /* ----- Aktivitäten: schlichte Liste ----- */
 .tl-acts {
@@ -238,7 +238,9 @@
   align-items: center;
   min-width: 0;
   padding: 0 calc(var(--day-w) / 2 - 2px);
+  pointer-events: none;   /* nur der Balken selbst ist klickbar */
 }
+.tl-res-wrap .tl-res { pointer-events: auto; }
 .tl-res {
   display: flex;
   align-items: center;
@@ -279,3 +281,5 @@
 .tl-res.is-storniert .tl-res__status { color: var(--c-muted); }
 .tl-res.is-urgent { background: #fff1f2; border-color: #fda4af; }
 .tl-res.is-urgent .tl-res__status { color: var(--c-coral); font-weight: 600; }
+/* In der Zeile "Reserviert" ist das + immer leicht sichtbar */
+.tl-slot[data-add-res] { color: #d6cfc3; }
