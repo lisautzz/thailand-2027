@@ -37,6 +37,7 @@ const MODULE_FOR_KEY = {
   blocks: { mod: route, view: "route" },
   activities: { mod: route, view: "route" },
   nights: { mod: route, view: "route" },
+  reservations: { mod: route, view: "route" },
   todos: { mod: todos, view: "todo" },
   expenses: { mod: expenses, view: "ausgaben" },
   budget: { mod: budget, view: "budget" },

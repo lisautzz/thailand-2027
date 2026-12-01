@@ -15,7 +15,7 @@ import { esc } from "./utils.js";
 
 // Welche Listen gehören zu welcher Seite?
 export const SECTIONS = [
-  { view: "route", keys: ["blocks", "activities", "nights", "routemap"], text: "an der Reiseroute" },
+  { view: "route", keys: ["blocks", "activities", "nights", "routemap", "reservations"], text: "an der Reiseroute" },
   { view: "todo", keys: ["todos"], text: "an den To-dos" },
   { view: "ausgaben", keys: ["expenses"], text: "an den Ausgaben" },
   { view: "karte", keys: ["places"], text: "an der Karte" },

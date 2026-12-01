@@ -230,3 +230,52 @@
 .is-booked .tl-night__arrow { --a: var(--c-ok); }
 .is-open .tl-night__arrow { --a: var(--c-open); }
 .is-empty .tl-night__arrow { --a: #c9c2b6; background: repeating-linear-gradient(90deg, #c9c2b6 0 5px, transparent 5px 9px); }
+
+/* ----- Reservierungen (unter dem Unterkunfts-Pfeil) ----- */
+.tl-res-wrap {
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 calc(var(--day-w) / 2 - 2px);
+}
+.tl-res {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 0.5rem 0 0.25rem;
+  font-size: 0.76rem;
+  text-align: left;
+  background: #fff7e6;
+  border: 1px solid #f3d9a4;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tl-res:hover { filter: brightness(0.98); }
+.tl-res__who {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  font: 700 0.66rem var(--font-body);
+  color: #fff;
+  background: #94a3b8;
+  border-radius: 50%;
+}
+.tl-res__who--0 { background: var(--c-person-a); }
+.tl-res__who--1 { background: var(--c-person-b); }
+.tl-res__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.tl-res__status { flex: none; margin-left: auto; font-size: 0.68rem; color: var(--c-open); }
+
+.tl-res.is-behalten { background: #ecfdf3; border-color: #bbe5c8; }
+.tl-res.is-behalten .tl-res__status { color: var(--c-ok); font-weight: 600; }
+.tl-res.is-storniert { background: #f6f4f0; border-color: #e7e2d9; opacity: 0.7; }
+.tl-res.is-storniert .tl-res__name { text-decoration: line-through; color: var(--c-muted); }
+.tl-res.is-storniert .tl-res__status { color: var(--c-muted); }
+.tl-res.is-urgent { background: #fff1f2; border-color: #fda4af; }
+.tl-res.is-urgent .tl-res__status { color: var(--c-coral); font-weight: 600; }
