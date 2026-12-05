@@ -47,3 +47,6 @@ export const EXPENSE_CATEGORIES = ["Flug", "Unterkunft", "Transport", "Aktivitä
 
 // Startansicht der Karte (Süd-Thailand)
 export const MAP_VIEW = { lat: 8.4, lon: 99.2, zoom: 7 };
+
+// Stationen der Reise (Reiter auf der Seite "Unterkünfte"), in Reihenfolge
+export const STATIONS = ["Bangkok", "Khao Sok", "Krabi", "Koh Lanta", "Phuket", "Singapur"];

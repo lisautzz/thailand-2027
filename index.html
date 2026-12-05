@@ -27,6 +27,7 @@
     <a class="topnav__brand" href="#start">TH <span>·</span> SG</a>
     <div class="topnav__links">
       <a href="#route" data-nav="route">Reiseroute</a>
+      <a href="#unterkuenfte" data-nav="unterkuenfte">Unterkünfte</a>
       <a href="#karte" data-nav="karte">Karte</a>
       <a href="#todo" data-nav="todo">To-dos</a>
       <a href="#ausgaben" data-nav="ausgaben">Ausgaben</a>
@@ -92,6 +93,7 @@
           <a class="btn btn--ghost" href="#todo">To-dos</a>
           <a class="btn btn--ghost" href="#ausgaben">Ausgaben</a>
           <a class="btn btn--ghost" href="#budget">Budget</a>
+          <a class="btn btn--ghost" href="#unterkuenfte">Unterkünfte</a>
         </div>
       </div>
     </div>
@@ -125,7 +127,7 @@
     <div class="tl-scroll" id="tl-scroll">
       <div class="tl-grid" id="tl-grid"><!-- wird von js/route.js gefüllt --></div>
     </div>
-    <p class="hint">Tipp: In eine leere Stelle bei „Etappen“ oder „Abschnitte“ tippen, um einen Block anzulegen. Auf „+ Unterkunft“ tippen, um eine Unterkunft für eine oder mehrere Nächte einzutragen. In der Zeile „Reserviert“ tragt ihr alle Reservierungen ein, die ihr noch stornieren könnt.</p>
+    <p class="hint">Tipp: In eine leere Stelle bei „Etappen“ oder „Abschnitte“ tippen, um einen Block anzulegen. Auf „+ Unterkunft“ tippen, um eine Unterkunft für eine oder mehrere Nächte einzutragen. Reservierungen und Vergleich der Unterkünfte findet ihr auf der Seite „Unterkünfte“.</p>
     </div>
 
     <!-- Reiter "Reiseroute": Karte mit Unterkünften und Transportwegen (js/routemap.js) -->
@@ -207,6 +209,26 @@
   <!-- =====================================================
        BUDGET (Kostenplanung nach Kategorien)
        ===================================================== -->
+  <!-- =====================================================
+       UNTERKÜNFTE: Reservierungen pro Station vergleichen (js/stays.js)
+       ===================================================== -->
+  <section class="view page page--wide" id="view-unterkuenfte" hidden>
+    <header class="page__header page__header--row">
+      <div>
+        <h2 class="page__title">Unterkünfte</h2>
+        <p class="page__lead">Alle Reservierungen pro Station nebeneinander. Bewertet sie unten in der Matrix, und storniert, was ihr nicht braucht.</p>
+      </div>
+      <div class="toolbar"><button class="btn btn--small btn--primary" id="stays-add">+ Unterkunft</button></div>
+    </header>
+    <div class="segmented segmented--scroll stays-tabs" id="stays-tabs" role="tablist" aria-label="Stationen"></div>
+    <p class="stays-alert" id="stays-alert" hidden></p>
+    <div class="stays-cards" id="stays-cards"></div>
+    <section class="bt stays-matrix" id="stays-matrix" hidden>
+      <div class="bt__head"><h3 class="bt__title">Bewertung</h3><span class="hint">Sterne antippen · Preis direkt eintragen</span></div>
+      <div class="budget-compare__scroll"><table class="bt__table mx" id="stays-matrix-table"></table></div>
+    </section>
+  </section>
+
   <section class="view page page--wide" id="view-budget" hidden>
     <header class="page__header">
       <h2 class="page__title">Budget</h2>

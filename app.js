@@ -10,6 +10,9 @@
 //   places.js          – Karte für die Südreise
 //   todos.js           – To-do-Liste
 //   expenses.js        – Ausgaben
+//   budget.js          – Budget-Planung
+//   routemap.js        – Reiseroute auf der Karte
+//   stays.js           – Unterkünfte vergleichen (Reservierungen + Bewertung)
 // =========================================================
 import { $ } from "./js/utils.js";
 import { store } from "./js/store.js";
@@ -22,6 +25,7 @@ import * as expenses from "./js/expenses.js";
 import * as notify from "./js/notify.js";
 import * as budget from "./js/budget.js";
 import * as routemap from "./js/routemap.js";
+import * as stays from "./js/stays.js";
 
 const VIEWS = {
   start: { onShow: start.startAnimation, onHide: start.stopAnimation, public: true },
@@ -30,6 +34,7 @@ const VIEWS = {
   todo: { onShow: todos.render },
   ausgaben: { onShow: expenses.render },
   budget: { onShow: budget.render },
+  unterkuenfte: { onShow: stays.render },
 };
 
 // Welche gespeicherte Liste gehört zu welcher Seite?
@@ -37,7 +42,7 @@ const MODULE_FOR_KEY = {
   blocks: { mod: route, view: "route" },
   activities: { mod: route, view: "route" },
   nights: { mod: route, view: "route" },
-  reservations: { mod: route, view: "route" },
+  reservations: { mod: stays, view: "unterkuenfte" },
   todos: { mod: todos, view: "todo" },
   expenses: { mod: expenses, view: "ausgaben" },
   budget: { mod: budget, view: "budget" },
@@ -57,7 +62,10 @@ function showRoute() {
   document.querySelectorAll("[data-route-tab]").forEach((b) => b.classList.toggle("is-active", b.dataset.routeTab === routeTab));
   document.querySelectorAll("#view-route [data-for-tab]").forEach((el) => (el.hidden = el.dataset.forTab !== routeTab));
   if (routeTab === "karte") routemap.show();
-  else route.render();
+  else {
+    route.load(); // Unterkünfte/Reservierungen können sich auf anderen Seiten geändert haben
+    route.render();
+  }
 }
 
 document.addEventListener("click", (e) => {
@@ -149,7 +157,7 @@ async function boot() {
 
   await store.init();
 
-  for (const mod of [route, places, todos, expenses, budget, routemap]) {
+  for (const mod of [route, places, todos, expenses, budget, routemap, stays]) {
     mod.load();
     mod.init();
   }

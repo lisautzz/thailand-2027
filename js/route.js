@@ -113,18 +113,14 @@ export function render() {
   const L1 = assignLanes(tops);
   const L2 = assignLanes(subs);
 
-  // Reservierungen wie Termine auf Spuren verteilen (Zeitraum = die Nächte)
-  const resItems = reservations.map((r) => ({ r, from: r.checkIn, to: addDays(r.checkIn, Math.max(1, r.nights || 1) - 1) }));
-  const L3 = assignLanes(resItems);
-
-  const ROW_TOP = 2, ROW_SUB = ROW_TOP + L1, ROW_ACT = ROW_SUB + L2, ROW_NIGHT = ROW_ACT + 1, ROW_RES = ROW_NIGHT + 1;
-  const ROWS = ROW_RES + L3 - 1;
+  const ROW_TOP = 2, ROW_SUB = ROW_TOP + L1, ROW_ACT = ROW_SUB + L2, ROW_NIGHT = ROW_ACT + 1;
+  const ROWS = ROW_NIGHT;
   const col = (iso) => daysBetween(start, iso) + 2; // Spalte 1 = Beschriftung
   const today = todayIso();
 
   const grid = $("tl-grid");
   grid.style.gridTemplateColumns = `var(--label-w) repeat(${days.length}, var(--day-w))`;
-  grid.style.gridTemplateRows = `auto repeat(${L1}, 44px) repeat(${L2}, 40px) minmax(150px, 1fr) 64px repeat(${L3}, 40px)`;
+  grid.style.gridTemplateRows = `auto repeat(${L1}, 44px) repeat(${L2}, 40px) minmax(150px, 1fr) 64px`;
 
   const html = [];
 
@@ -138,7 +134,6 @@ export function render() {
   label(ROW_SUB, L2, "Abschnitte", "◻");
   label(ROW_ACT, 1, "Aktivitäten", "•");
   label(ROW_NIGHT, 1, "Unterkunft", "☾");
-  label(ROW_RES, L3, "Reserviert", "R");
 
   // Tagesspalten (Hintergrund + Kopf)
   days.forEach((iso, i) => {
@@ -154,7 +149,6 @@ export function render() {
     // Klickflächen zum Anlegen neuer Blöcke
     html.push(`<button class="tl-slot" style="grid-column:${i + 2};grid-row:${ROW_TOP} / span ${L1}" data-add-block="top" data-date="${iso}" aria-label="Etappe am ${fmtDay(iso)} anlegen">+</button>`);
     html.push(`<button class="tl-slot" style="grid-column:${i + 2};grid-row:${ROW_SUB} / span ${L2}" data-add-block="sub" data-date="${iso}" aria-label="Abschnitt am ${fmtDay(iso)} anlegen">+</button>`);
-    html.push(`<button class="tl-slot" style="grid-column:${i + 2};grid-row:${ROW_RES} / span ${L3}" data-add-res="${iso}" aria-label="Reservierung ab ${fmtDay(iso)} eintragen">+</button>`);
   });
 
   // Etappen und Abschnitte
@@ -215,26 +209,6 @@ export function render() {
     </div>`);
   }
 
-  // Reservierungen unter dem Unterkunfts-Pfeil
-  html.push(`<div class="tl-rowline" style="grid-column:2 / -1;grid-row:${ROW_RES}"></div>`);
-  for (const it of resItems) {
-    const r = it.r;
-    if (r.checkIn > end || addDays(r.checkIn, r.nights || 1) < start) continue;
-    const from = r.checkIn < start ? start : r.checkIn;
-    const span = Math.min(daysBetween(from, addDays(r.checkIn, r.nights || 1)), daysBetween(from, end)) + 1;
-    const urgent = r.status === "offen" && r.cancelBy && daysBetween(today, r.cancelBy) <= 7;
-    const statusTxt = r.status === "behalten" ? "behalten" : r.status === "storniert" ? "storniert"
-      : r.cancelBy ? `storno bis ${fmtShort(r.cancelBy)}` : "reserviert";
-    html.push(`<div class="tl-res-wrap" style="grid-column:${col(from)} / span ${span};grid-row:${ROW_RES + it._lane}">
-      <button class="tl-res is-${r.status || "offen"}${urgent ? " is-urgent" : ""}" data-res="${r.id}"
-        title="${esc(r.name)} · reserviert von ${esc(r.who)} · ${statusTxt}">
-        <span class="tl-res__who tl-res__who--${PEOPLE.indexOf(r.who)}">${esc((r.who || "?").slice(0, 1))}</span>
-        <span class="tl-res__name">${esc(r.name)}</span>
-        <span class="tl-res__status">${statusTxt}</span>
-      </button>
-    </div>`);
-  }
-
   grid.innerHTML = html.join("");
   fitDays();
 
@@ -243,7 +217,7 @@ export function render() {
   const toCancel = reservations.filter((r) => r.status === "offen").length;
   $("route-summary").textContent =
     `${fmtRange(start, end)} · ${days.length} Tage · ${booked} von ${days.length - 1} Nächten gebucht · ${activities.length} Aktivitäten` +
-    (toCancel ? ` · ${toCancel} ${toCancel === 1 ? "Reservierung" : "Reservierungen"} noch offen` : "");
+    (toCancel ? ` · ${toCancel} ${toCancel === 1 ? "Reservierung" : "Reservierungen"} noch zu stornieren (siehe Unterkünfte)` : "");
 
   if (firstRender) {
     firstRender = false;
@@ -388,57 +362,6 @@ function fitDays() {
   grid.style.setProperty("--day-w", Math.floor(avail / visible) + "px");
 }
 
-function editReservation(res, isNew = false) {
-  const { end } = getRange();
-  openForm({
-    title: isNew ? "Reservierung eintragen" : "Reservierung",
-    fields: [
-      { name: "name", label: "Unterkunft", type: "text", required: true, placeholder: "z. B. Railay Bay Resort (Booking.com)" },
-      { type: "row", fields: [
-        { name: "who", label: "Reserviert von", type: "select", options: PEOPLE },
-        { name: "status", label: "Status", type: "select", options: [
-          { value: "offen", label: "Reserviert (noch stornierbar)" },
-          { value: "behalten", label: "Behalten wir" },
-          { value: "storniert", label: "Storniert" },
-        ] },
-      ] },
-      { type: "row", fields: [
-        { name: "checkIn", label: "Check-in", type: "date", required: true, max: addDays(end, -1) },
-        { name: "nights", label: "Anzahl Nächte", type: "number", required: true, min: 1, max: 60, step: 1 },
-      ] },
-      { name: "cancelBy", label: "Kostenlos stornierbar bis", type: "date", hint: "Ab 7 Tagen vorher wird die Reservierung rot markiert." },
-      { name: "link", label: "Link zur Buchung (optional)", type: "text", placeholder: "https://…" },
-      { name: "note", label: "Notiz", type: "textarea", rows: 2, placeholder: "Preis, Buchungsnummer, Zimmerart …" },
-      { name: "apply", label: "Als Unterkunft in die Zeile darüber übernehmen", type: "checkbox",
-        hint: "Nur beim Status „Behalten wir“: trägt die Unterkunft für diese Nächte als gebucht ein." },
-    ],
-    values: { who: PEOPLE[0], status: "offen", nights: 1, ...res, apply: false },
-    onSave: (v) => {
-      const { apply, ...data } = v;
-      data.nights = Math.max(1, Math.round(data.nights || 1));
-      if (data.link && !/^https?:\/\//i.test(data.link)) data.link = "https://" + data.link;
-      if (isNew) reservations.push({ id: newId(), ...data });
-      else Object.assign(reservations.find((r) => r.id === res.id), data);
-      if (apply && data.status === "behalten") {
-        for (let i = 0; i < data.nights; i++) {
-          nights[addDays(data.checkIn, i)] = { stay: data.name, booked: true, note: [data.link, data.note].filter(Boolean).join("\n") };
-        }
-        store.save("nights", nights);
-      }
-      saveAndRender("reservations");
-    },
-    onDelete: isNew ? null : () => {
-      reservations = reservations.filter((r) => r.id !== res.id);
-      saveAndRender("reservations");
-    },
-  });
-  // Link-Knopf im Dialog, wenn ein Link hinterlegt ist
-  if (!isNew && /^https?:\/\//i.test(res.link || "")) {
-    const f = document.querySelector("dialog.dialog input[name=link]")?.closest(".field");
-    f?.insertAdjacentHTML("beforeend", `<a class="field__hint" href="${esc(res.link)}" target="_blank" rel="noopener noreferrer">Buchung öffnen ↗</a>`);
-  }
-}
-
 export function init() {
   const grid = $("tl-grid");
   new ResizeObserver(fitDays).observe(scroller());
@@ -451,12 +374,6 @@ export function init() {
     else if (t.dataset.act) editActivity(activities.find((a) => a.id === t.dataset.act));
     else if (t.dataset.addAct) editActivity({ date: t.dataset.addAct, title: "", time: "", note: "", booked: false }, true);
     else if (t.dataset.night) editStay(t.dataset.night);
-    else if (t.dataset.res) editReservation(reservations.find((r) => r.id === t.dataset.res));
-    else if (t.dataset.addRes) {
-      // Vorschlag: Nächte bis zum Ende der Unterkunft, die an diesem Tag beginnt
-      const g = stayAt(t.dataset.addRes);
-      editReservation({ checkIn: g ? g.from : t.dataset.addRes, nights: g ? g.count : 1 }, true);
-    }
   });
 
   // Mausrad scrollt die Timeline seitwärts (Trackpads scrollen ohnehin seitwärts)
