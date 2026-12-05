@@ -472,3 +472,48 @@
   .mx tbody th span, .mx tfoot th span { display: none; }
   .stays-matrix .bt__head { flex-wrap: wrap; }
 }
+
+/* ----- Karten als Kopfzeile der Bewertungstabelle (alles in einer Spalte) ----- */
+.stays-matrix { margin-top: 0; background: none; box-shadow: none; overflow: visible; }
+.stays-matrix .budget-compare__scroll { padding-top: 0.8rem; }
+.mx { border-collapse: separate; border-spacing: 0; }
+.mx thead th.mx-card {
+  min-width: 250px;
+  width: 1px;
+  padding: 0 0.5rem 0.75rem;
+  vertical-align: top;
+  height: 1px;   /* damit alle Karten einer Zeile gleich hoch werden */
+  text-align: left;
+  border-bottom: 0;
+  background: none;
+}
+.mx-card .stay { height: 100%; font-size: 1rem; letter-spacing: 0; text-transform: none; color: var(--c-text); }
+.mx thead th.mx-corner {
+  min-width: 9rem;
+  vertical-align: bottom;
+  padding: 0 0.75rem 1rem;
+  text-align: left;
+  border-bottom: 0;
+  background: var(--c-sand);
+}
+.mx-corner span { display: block; font: 600 1.15rem var(--font-display); letter-spacing: 0; text-transform: none; color: var(--c-text); }
+.mx-corner small { display: block; margin-top: 0.2rem; font: 400 0.72rem var(--font-body); letter-spacing: 0; text-transform: none; color: var(--c-muted); }
+/* Bewertungszeilen bekommen den weißen Kartenhintergrund */
+.mx tbody td, .mx tbody th { background: var(--c-card); }
+.mx tbody tr:first-child > * { border-top: 1px solid var(--c-line); }
+.mx tbody tr:first-child > :first-child { border-top-left-radius: var(--radius); }
+.mx tbody tr:first-child > :last-child { border-top-right-radius: var(--radius); }
+.mx tfoot tr > :first-child { border-bottom-left-radius: var(--radius); }
+.mx tfoot tr > :last-child { border-bottom-right-radius: var(--radius); }
+.mx tbody td.is-best { background: #f0fbf4; }
+.mx tfoot td.is-best { background: #e6f7ec; }
+@media (max-width: 560px) {
+  .mx thead th.mx-card { min-width: 220px; }
+  .mx thead th.mx-corner { min-width: 6.5rem; }
+  .mx-corner small { display: none; }
+}
+.mx { table-layout: fixed; width: 100%; }
+.mx thead th.mx-corner { width: 11rem; }
+.mx thead th.mx-card { min-width: 0; width: auto; }
+@media (max-width: 560px) { .mx thead th.mx-corner { width: 6.5rem; } }
+.mx-card .stay__name { overflow-wrap: break-word; hyphens: auto; }

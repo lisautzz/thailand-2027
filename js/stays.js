@@ -68,9 +68,11 @@ function scores(list) {
   for (const r of list) {
     const parts = CRITERIA.map((c) => r.rating?.[c.key]).filter((v) => v > 0);
     const pn = perNight(r);
-    const priceScore = pn != null && min ? (5 * min) / pn : null;
+    const priceScore = pn != null && min ? Math.min(5, (5 * min) / pn) : null; // höchstens 5
     if (priceScore != null) parts.push(priceScore);
-    out[r.id] = { priceScore, total: parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : null };
+    // Stornierte bekommen keine Gesamtnote
+    const total = r.status !== "storniert" && parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : null;
+    out[r.id] = { priceScore: r.status === "storniert" ? null : priceScore, total };
   }
   const ranked = active.filter((r) => out[r.id].total != null).sort((a, b) => out[b.id].total - out[a.id].total);
   if (ranked.length > 1) out[ranked[0].id].best = true;
@@ -113,13 +115,15 @@ export function render() {
   const today = todayIso();
 
   if (!list.length) {
+    $("stays-cards").hidden = false;
     $("stays-cards").innerHTML = `<p class="empty">Noch keine Unterkünfte für ${esc(active === NONE ? "diese Liste" : active)}. Leg die erste mit „+ Unterkunft“ an.</p>`;
     $("stays-matrix").hidden = true;
     return;
   }
 
-  // Karten nebeneinander
-  $("stays-cards").innerHTML = list.map((r) => {
+  // Karten: stehen als oberste Zeile in der Tabelle, genau über ihrer Spalte
+  $("stays-cards").hidden = true;
+  const cards = list.map((r) => {
     const link = safeLink(r.link);
     const urgent = r.status === "offen" && r.cancelBy && daysBetween(today, r.cancelBy) <= 7;
     const status = r.status === "behalten" ? "Behalten" : r.status === "storniert" ? "Storniert"
@@ -144,15 +148,17 @@ export function render() {
                                    : `<button class="btn btn--small btn--ghost-dark" data-status="offen" data-id="${r.id}">Wieder aktiv</button>`}
       </div>
     </article>`;
-  }).join("");
+  });
 
   // Bewertungsmatrix
   $("stays-matrix").hidden = false;
-  const head = list.map((r) => `<th class="${r.status === "storniert" ? "is-cancelled" : ""}${sc[r.id].best ? " is-best" : ""}">${esc(r.name)}</th>`).join("");
+  // Gleich breite Spalten; auf schmalen Bildschirmen wird seitlich gescrollt
+  $("stays-matrix-table").style.minWidth = `calc(${window.innerWidth < 560 ? "6.5rem" : "11rem"} + ${list.length * (window.innerWidth < 560 ? 265 : 260)}px)`;
+  const head = cards.map((c) => `<th class="mx-card" scope="col">${c}</th>`).join("");
   const row = (label, hint, cell) => `<tr><th scope="row">${label}${hint ? `<span>${hint}</span>` : ""}</th>${list.map((r) =>
     `<td class="${r.status === "storniert" ? "is-cancelled" : ""}${sc[r.id].best ? " is-best" : ""}">${cell(r)}</td>`).join("")}</tr>`;
   $("stays-matrix-table").innerHTML = `
-    <thead><tr><th></th>${head}</tr></thead>
+    <thead><tr><th class="mx-corner"><span>Bewertung</span><small>Sterne antippen · Preis direkt eintragen</small></th>${head}</tr></thead>
     <tbody>
       ${row("Kosten gesamt", "für beide, alle Nächte", (r) => `<input class="mx-price" type="number" min="0" step="1" inputmode="decimal" value="${r.price ?? ""}" placeholder="€" data-price="${r.id}" aria-label="Preis ${esc(r.name)}"><span class="mx-unit">€</span>`)}
       ${row("Pro Nacht", "", (r) => (perNight(r) != null ? euro(perNight(r)) : "–"))}
